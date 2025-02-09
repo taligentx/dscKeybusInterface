@@ -33,6 +33,7 @@ Thing mqtt:topic:mymqtt:dsc "DSC Security System" (mqtt:broker:mymqtt) @ "Home" 
         Type string : partition1_message "Partition 1" [stateTopic="dsc/Get/Partition1/Message"]
         Type switch : partition1_armed_away "Partition 1 Armed Away" [stateTopic="dsc/Get/Partition1", commandTopic="dsc/Set", on="1A", off="1D"]
         Type switch : partition1_armed_stay "Partition 1 Armed Stay" [stateTopic="dsc/Get/Partition1", commandTopic="dsc/Set", on="1S", off="1D"]
+        Type switch : partition1_armed_night "Partition 1 Armed Night" [stateTopic="dsc/Get/Partition1", commandTopic="dsc/Set", on="1N", off="1D"]
         Type switch : partition1_alarm "Partition 1 Alarm" [stateTopic="dsc/Get/Partition1", on="1T", off="1D"]
         Type switch : partition1_fire "Partition 1 Fire" [stateTopic="dsc/Get/Fire1", on="1", off="0"]
         Type switch : panel_online "Panel Online" [stateTopic="dsc/Status", on="online", off="offline"]
@@ -50,6 +51,7 @@ Thing mqtt:topic:mymqtt:dsc "DSC Security System" (mqtt:broker:mymqtt) @ "Home" 
 String partition1_message "Partition 1 [%s]" <shield> {channel="mqtt:topic:mymqtt:dsc:partition1_message"}
 Switch partition1_armed_away "Partition 1 Armed Away" <shield> {channel="mqtt:topic:mymqtt:dsc:partition1_armed_away"}
 Switch partition1_armed_stay  "Partition 1 Armed Stay" <shield> {channel="mqtt:topic:mymqtt:dsc:partition1_armed_stay"}
+Switch partition1_armed_night  "Partition 1 Armed Night" <shield> {channel="mqtt:topic:mymqtt:dsc:partition1_armed_night"}
 Switch partition1_triggered "Partition 1 Alarm" <alarm> {channel="mqtt:topic:mymqtt:dsc:partition1_alarm"}
 Switch partition1_fire "Partition 1 Fire" <fire> {channel="mqtt:topic:mymqtt:dsc:partition1_fire"}
 Switch panel_online "Panel Online" <switch> {channel="mqtt:topic:mymqtt:dsc:panel_online"}
@@ -64,6 +66,7 @@ Contact zone3 "Zone 3" <motion> {channel="mqtt:topic:mymqtt:dsc:zone3"}
  *  The commands to set the alarm state are setup in OpenHAB with the partition number (1-8) as a prefix to the command:
  *    Partition 1 stay arm: "1S"
  *    Partition 1 away arm: "1A"
+ *    Partition 1 night (no entry delay) arm: "1N"
  *    Partition 2 disarm: "2D"
  *
  *  The interface listens for commands in the configured mqttSubscribeTopic, and publishes partition status in a
@@ -261,6 +264,11 @@ void loop() {
           else if (dsc.armedStay[partition]) {
             publishState(mqttPartitionTopic, partition, "S");
           }
+
+          // Armed - Instant Alarm - Night Mode (No Exit Delay)
+          else if (dsc.noEntryDelay[partition]) {
+            publishState(mqttPartitionTopic, partition, "N");
+          }
         }
 
         // Disarmed
@@ -395,6 +403,13 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
   if (payload[payloadIndex] == 'A' && !dsc.armed[partition] && !dsc.exitDelay[partition]) {
     dsc.writePartition = partition + 1;    // Sets writes to the partition number
     dsc.write('w');  // Keypad arm away
+    return;
+  }
+
+  // Arm - No Entry Delay - Night Mode
+  if (payload[payloadIndex] == 'N' && !dsc.armed[partition] && !dsc.exitDelay[partition]) {
+    dsc.writePartition = partition + 1;    // Sets writes to the partition number
+    dsc.write('n');  // Keypad - Arm with no entry delay (night arm)
     return;
   }
 
