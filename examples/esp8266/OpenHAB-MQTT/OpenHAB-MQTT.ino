@@ -31,6 +31,7 @@ Bridge mqtt:broker:mymqtt "My MQTT" [host="MQTT broker IP address or hostname"]
 Thing mqtt:topic:mymqtt:dsc "DSC Security System" (mqtt:broker:mymqtt) @ "Home" {
     Channels:
         Type string : partition1_message "Partition 1" [stateTopic="dsc/Get/Partition1/Message"]
+        Type string : partition1_armed_mode "Alarm Armed Mode" [stateTopic="dsc/Get/Partition1", commandTopic="dsc/Set"]
         Type switch : partition1_armed_away "Partition 1 Armed Away" [stateTopic="dsc/Get/Partition1", commandTopic="dsc/Set", on="1A", off="1D"]
         Type switch : partition1_armed_stay "Partition 1 Armed Stay" [stateTopic="dsc/Get/Partition1", commandTopic="dsc/Set", on="1S", off="1D"]
         Type switch : partition1_armed_night "Partition 1 Armed Night" [stateTopic="dsc/Get/Partition1", commandTopic="dsc/Set", on="1N", off="1D"]
@@ -38,8 +39,8 @@ Thing mqtt:topic:mymqtt:dsc "DSC Security System" (mqtt:broker:mymqtt) @ "Home" 
         Type switch : partition1_fire "Partition 1 Fire" [stateTopic="dsc/Get/Fire1", on="1", off="0"]
         Type switch : panel_online "Panel Online" [stateTopic="dsc/Status", on="online", off="offline"]
         Type switch : panel_trouble "Panel Trouble" [stateTopic="dsc/Get/Trouble", on="1", off="0"]
-        Type switch : pgm1 "PGM 1" [stateTopic="dsc/Get/PGM 1", on="1", off="0"]
-        Type switch : pgm8 "PGM 8" [stateTopic="dsc/Get/PGM 8", on="1", off="0"]
+        Type switch : pgm1 "PGM 1" [stateTopic="dsc/Get/PGM1", on="1", off="0"]
+        Type switch : pgm8 "PGM 8" [stateTopic="dsc/Get/PGM8", on="1", off="0"]
         Type contact : zone1 "Zone 1" [stateTopic="dsc/Get/Zone1", on="1", off="0"]
         Type contact : zone2 "Zone 2" [stateTopic="dsc/Get/Zone2", on="1", off="0"]
         Type contact : zone3 "Zone 3" [stateTopic="dsc/Get/Zone3", on="1", off="0"]
@@ -49,6 +50,7 @@ Thing mqtt:topic:mymqtt:dsc "DSC Security System" (mqtt:broker:mymqtt) @ "Home" 
 *      - https://www.openhab.org/docs/configuration/items.html
 
 String partition1_message "Partition 1 [%s]" <shield> {channel="mqtt:topic:mymqtt:dsc:partition1_message"}
+String partition1_armed_mode "Armed Mode" {channel="mqtt:topic:mosquitto:dsc:partition1_armed_mode"}
 Switch partition1_armed_away "Partition 1 Armed Away" <shield> {channel="mqtt:topic:mymqtt:dsc:partition1_armed_away"}
 Switch partition1_armed_stay  "Partition 1 Armed Stay" <shield> {channel="mqtt:topic:mymqtt:dsc:partition1_armed_stay"}
 Switch partition1_armed_night  "Partition 1 Armed Night" <shield> {channel="mqtt:topic:mymqtt:dsc:partition1_armed_night"}
@@ -260,16 +262,18 @@ void loop() {
             publishState(mqttPartitionTopic, partition, "A");
           }
 
+          // Armed - Night Mode / Instant Alarm (Stay and no Entry Delay)
+          else if (dsc.armedStay[partition] && dsc.noEntryDelay[partition]) {
+            publishState(mqttPartitionTopic, partition, "N");
+          }
+
           // Armed stay
           else if (dsc.armedStay[partition]) {
             publishState(mqttPartitionTopic, partition, "S");
           }
 
-          // Armed - Instant Alarm - Night Mode (No Exit Delay)
-          else if (dsc.noEntryDelay[partition]) {
-            publishState(mqttPartitionTopic, partition, "N");
-          }
         }
+
 
         // Disarmed
         else publishState(mqttPartitionTopic, partition, "D");
